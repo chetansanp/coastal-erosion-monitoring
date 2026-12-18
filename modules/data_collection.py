@@ -25,9 +25,10 @@ def initialize_gee(project_id: Optional[str] = None) -> Tuple[bool, str]:
     """
     Initialize the Google Earth Engine Python API.
 
-    Supports both:
-    1. Cloud deployment via Streamlit Secrets (`[gcp_service_account]`).
-    2. Local execution via `earthengine authenticate`.
+    Supports three authentication methods (in order):
+    1. Streamlit Secrets `[gcp_service_account]` (Service Account JSON).
+    2. Streamlit Secrets `EARTHENGINE_TOKEN` (contents of ~/.config/earthengine/credentials).
+    3. Local CLI credentials (`earthengine authenticate`).
 
     Args:
         project_id: Optional Google Cloud Project ID linked to Earth Engine.
@@ -35,9 +36,12 @@ def initialize_gee(project_id: Optional[str] = None) -> Tuple[bool, str]:
     Returns:
         Tuple of (success: bool, status_message: str).
     """
-    # 1. Try Streamlit Secrets service account (for Streamlit Community Cloud)
+    # 1 & 2. Check Streamlit Secrets when running on Streamlit Community Cloud
+    secret_error: Optional[str] = None
     try:
         import json
+        import os
+        from pathlib import Path
         import streamlit as st
 
         if "gcp_service_account" in st.secrets:
@@ -53,11 +57,32 @@ def initialize_gee(project_id: Optional[str] = None) -> Tuple[bool, str]:
             else:
                 ee.Initialize(credentials=credentials)
             return True, "Google Earth Engine initialized via service account."
-    except Exception:
-        # Fall back to standard local authentication below
-        pass
 
-    # 2. Local Earth Engine credentials (`earthengine authenticate`)
+        if "EARTHENGINE_TOKEN" in st.secrets:
+            token_raw = st.secrets["EARTHENGINE_TOKEN"]
+            cred_path = Path.home() / ".config" / "earthengine" / "credentials"
+            cred_path.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(token_raw, dict):
+                cred_path.write_text(json.dumps(token_raw), encoding="utf-8")
+            else:
+                token_str = str(token_raw).strip()
+                # Accept either full JSON credentials or raw refresh_token string
+                if token_str.startswith("{"):
+                    cred_path.write_text(token_str, encoding="utf-8")
+                else:
+                    cred_path.write_text(
+                        json.dumps({"refresh_token": token_str}), encoding="utf-8"
+                    )
+            proj = (project_id or "").strip() or st.secrets.get("GEE_PROJECT_ID", "").strip()
+            if proj:
+                ee.Initialize(project=proj)
+            else:
+                ee.Initialize()
+            return True, "Google Earth Engine initialized via EARTHENGINE_TOKEN."
+    except Exception as exc:
+        secret_error = str(exc)
+
+    # 3. Local Earth Engine credentials (`earthengine authenticate`)
     try:
         if project_id and project_id.strip():
             ee.Initialize(project=project_id.strip())
@@ -65,11 +90,12 @@ def initialize_gee(project_id: Optional[str] = None) -> Tuple[bool, str]:
             ee.Initialize()
         return True, "Google Earth Engine initialized successfully."
     except Exception as exc:
+        extra = f" (Streamlit Secret error: {secret_error})" if secret_error else ""
         msg = (
             "Google Earth Engine is not initialized or authenticated. "
-            "Run `earthengine authenticate` locally, or configure "
-            "`[gcp_service_account]` in Streamlit Cloud Secrets. "
-            f"Details: {exc}"
+            "On Streamlit Cloud, add `EARTHENGINE_TOKEN` or `[gcp_service_account]` "
+            "in App Settings → Secrets. Locally, run `earthengine authenticate`. "
+            f"Details: {exc}{extra}"
         )
         return False, msg
 
