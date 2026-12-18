@@ -1,0 +1,21 @@
+# Core Geospatial & Google Earth Engine
+earthengine-api>=0.1.400
+geemap>=0.32.0
+folium>=0.15.0
+streamlit-folium>=0.18.0
+
+# Web Dashboard
+streamlit>=1.32.0
+
+# Data & Numerical Processing
+numpy>=1.26.0
+pandas>=2.2.0
+
+# Visualization
+matplotlib>=3.8.0
+plotly>=5.20.0
+Pillow>=10.2.0
+
+# Testing & Reporting
+pytest>=8.0.0
+python-pptx>=0.6.23

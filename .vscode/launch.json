@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Run Streamlit Dashboard",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "streamlit",
+            "args": [
+                "run",
+                "app.py"
+            ],
+            "justMyCode": true
+        },
+        {
+            "name": "Generate PowerPoint (.pptx)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}\\generate_ppt.py",
+            "console": "integratedTerminal"
+        }
+    ]
+}
