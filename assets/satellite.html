@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coastal Satellite Observatory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f5;color:#18363f;font:15px/1.5 system-ui,sans-serif}header{background:#123844;color:white;padding:20px 24px;border-bottom:4px solid #40c6b2}header small{color:#98e5d9;letter-spacing:.13em;font-weight:700}h1{margin:2px 0;font-size:clamp(26px,4vw,40px)}h2{font-size:19px;margin:0 0 10px}p{margin:0 0 10px}.layout{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;padding:18px;max-width:1500px;margin:auto}.panel{background:white;border:1px solid #cfdee0;border-radius:12px;padding:16px;min-width:0;margin-bottom:14px}.field{margin:12px 0}label{display:block;font-weight:650;margin-bottom:4px}input,select,button{font:inherit}input,select{width:100%;padding:8px;border:1px solid #a9c0c4;border-radius:7px;background:white;color:inherit}button{border:0;border-radius:7px;background:#087c72;color:white;padding:9px 12px;font-weight:650;cursor:pointer}button.secondary{background:#e1eded;color:#17434b}button:disabled{opacity:.5;cursor:default}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.muted,small{color:#506a70;font-size:13px}.mapframe{position:relative;overflow:hidden;background:#1c5065;border-radius:9px;height:clamp(360px,59vh,730px);touch-action:none;cursor:grab;user-select:none}.mapframe.drawing{cursor:crosshair}.tiles,svg.overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.tiles img{position:absolute;max-width:none;user-select:none}.zoom{position:absolute;right:10px;top:10px;display:grid;gap:4px}.zoom button{font-size:20px;width:38px;height:38px;padding:0}.badge{position:absolute;bottom:8px;left:8px;background:#123844df;color:white;padding:5px 8px;border-radius:5px;font-size:12px;pointer-events:none}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metric{background:#eef5f5;border-radius:8px;padding:10px}.metric strong{display:block;font-size:24px}.loss{color:#b33d35}.gain{color:#087b62}a{color:#08746e}details{margin-top:12px}summary{cursor:pointer;font-weight:650}.notice{padding:9px;background:#e8f2f1;border-radius:7px;margin:8px 0;font-size:13px}.tabs button.active{background:#123844;color:white}@media(max-width:800px){.layout{grid-template-columns:1fr;padding:10px}.mapframe{height:48vh;min-height:320px}.metrics{gap:5px}.metric{padding:6px}.metric strong{font-size:19px}}
+</style>
+</head>
+<body>
+<header><small>NASA GIBS · COASTAL OBSERVATION</small><h1>Coastal Satellite Observatory</h1><div>Explore recent satellite imagery and map changes along a coastline.</div></header>
+<main class="layout">
+<aside>
+<section class="panel"><h2>Study area</h2>
+<div class="field"><label for="preset">Coastal locations</label><select id="preset"><option value="21.7,88.2,7">Sundarbans, India</option><option value="19.05,72.83,8">Mumbai, India</option><option value="13.08,80.28,8">Chennai, India</option><option value="25.2,55.15,8">Dubai coast</option><option value="29.9,-90.1,7">Louisiana coast</option></select></div>
+<div class="field"><label for="lat">Latitude</label><input id="lat" type="number" min="-85" max="85" step="any" value="21.7"></div>
+<div class="field"><label for="lon">Longitude</label><input id="lon" type="number" min="-180" max="180" step="any" value="88.2"></div>
+<button id="go">Go to coordinates</button></section>
+<section class="panel"><h2>Imagery dates</h2>
+<div class="field"><label for="before">Earlier date</label><input id="before" type="date" min="2000-03-01"></div>
+<div class="field"><label for="after">Later date</label><input id="after" type="date" min="2000-03-01"></div>
+<button id="apply">Apply dates</button>
+<p class="muted">Dates select NASA Terra MODIS true-color imagery. Cloud cover and availability vary.</p></section>
+<section class="panel"><h2>Map a change</h2>
+<div class="field"><label for="kind">Area type</label><select id="kind"><option value="loss">Land loss</option><option value="gain">Land gain</option></select></div>
+<div class="row"><button id="draw">Draw area</button><button class="secondary" id="finish" disabled>Finish</button></div>
+<p class="muted">Trace a closed area by clicking its corners. Finish with at least three points.</p>
+<div class="row"><button class="secondary" id="undo">Undo</button><button class="secondary" id="clear">Clear</button></div>
+<div class="field"><button id="export">Export GeoJSON</button></div></section>
+</aside>
+<section>
+<div class="panel"><div class="row tabs"><button id="showBefore" class="secondary">Earlier</button><button id="showAfter" class="active">Later</button></div>
+<p id="dateLabel" class="muted"></p>
+<div id="map" class="mapframe" aria-label="Satellite map. Drag to pan, use plus and minus to zoom.">
+<div id="tiles" class="tiles"></div><svg id="overlay" class="overlay"></svg>
+<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+<div class="badge" id="mapLabel">Loading imagery</div></div>
+<p id="status" class="notice" role="status">Loading NASA imagery.</p>
+<p class="muted">Imagery courtesy of <a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noreferrer">NASA GIBS / Terra MODIS</a>. Drag to pan and use +/− or the mouse wheel to zoom.</p></div>
+<div class="panel"><h2>Mapped area estimates</h2><div class="metrics">
+<div class="metric"><small>Land loss · ha</small><strong class="loss" id="loss">0.00</strong></div>
+<div class="metric"><small>Land gain · ha</small><strong class="gain" id="gain">0.00</strong></div>
+<div class="metric"><small>Net change · ha</small><strong id="net">0.00</strong></div></div>
+<p id="count" class="muted">No areas mapped yet.</p></div>
+<div class="panel"><h2>Interpretation</h2><p>Switch between dates and manually trace areas that appear to have changed. Estimates use the spherical area of your polygons. They are user interpretations, not automated erosion measurements.</p>
+<details><summary>Resolution and limitations</summary><p>MODIS true-color imagery is regional and coarse, around 250 m at best for its red band. Zooming enlarges pixels and adds no detail. Clouds, tides and seasonal changes can resemble erosion. Use higher-resolution, georeferenced imagery and field validation for local shoreline measurements. Drawn areas stay in this browser session until exported.</p></details></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id),map=$('map'),tiles=$('tiles'),svg=$('overlay');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rad=Math.PI/180;
+function project(lat,lon){lat=clamp(lat,-85.05112878,85.05112878)*rad;return [(lon+180)/360,(1-Math.asinh(Math.tan(lat))/Math.PI)/2]}
+function unproject(x,y){return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,x*360-180]}
+let center=project(21.7,88.2),zoom=7,active='after',dates={},drawing=false,vertices=[],features=[],drag=null;
+const tileNodes=new Map();
+function world(){return 256*2**zoom}
+function screen(p){let x=p[0]-center[0];x-=Math.round(x);return [map.clientWidth/2+x*world(),map.clientHeight/2+(p[1]-center[1])*world()]}
+function point(x,y){return [center[0]+(x-map.clientWidth/2)/world(),clamp(center[1]+(y-map.clientHeight/2)/world(),0,1)]}
+function tileUrl(z,x,y){return 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/'+dates[active]+'/GoogleMapsCompatible_Level9/'+z+'/'+y+'/'+x+'.jpg'}
+function drawMap(){
+ const z=Math.min(zoom,9),n=2**z,size=world()/n,w=map.clientWidth,h=map.clientHeight;
+ if(!w||!h)return;
+ const left=center[0]*world()-w/2,top=center[1]*world()-h/2,needed=new Set();
+ for(let y=Math.max(0,Math.floor(top/size));y<=Math.min(n-1,Math.floor((top+h)/size));y++){
+  for(let x=Math.floor(left/size);x<=Math.floor((left+w)/size);x++){
+   const xx=((x%n)+n)%n,key=active+dates[active]+'/'+z+'/'+x+'/'+y;
+   needed.add(key);let img=tileNodes.get(key);
+   if(!img){img=document.createElement('img');img.alt='';img.draggable=false;img.onload=updateStatus;img.onerror=updateStatus;img.src=tileUrl(z,xx,y);tiles.appendChild(img);tileNodes.set(key,img)}
+   Object.assign(img.style,{left:Math.round(x*size-left)+'px',top:Math.round(y*size-top)+'px',width:Math.ceil(size)+1+'px',height:Math.ceil(size)+1+'px'});
+  }
+ }
+ for(const [k,img] of tileNodes)if(!needed.has(k)){img.remove();tileNodes.delete(k)}
+ drawOverlay();updateStatus();
+ const [lat,lon]=unproject(center[0],center[1]);$('mapLabel').textContent=lat.toFixed(3)+'°, '+lon.toFixed(3)+'° · zoom '+zoom;
+}
+function updateStatus(){const imgs=[...tileNodes.values()],loaded=imgs.filter(i=>i.complete&&i.naturalWidth>0).length,failed=imgs.filter(i=>i.complete&&!i.naturalWidth).length;
+ $('status').textContent=loaded?('NASA tiles loaded '+loaded+'/'+imgs.length+(failed?' · Some tiles unavailable.':'')):(failed&&failed===imgs.length?'Imagery unavailable. Try another date or check your internet connection.':'Loading NASA satellite tiles…')}
+function shape(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);svg.appendChild(e)}
+function drawOverlay(){svg.replaceChildren();for(const f of features){const pts=f.points.map(screen).map(p=>p.join(',')).join(' ');shape('polygon',{points:pts,fill:f.kind==='loss'?'#e4524280':'#20c99780',stroke:f.kind==='loss'?'#ff6452':'#20c997','stroke-width':2})}
+ if(vertices.length){shape('polyline',{points:vertices.map(screen).map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffe676','stroke-width':3});for(const p of vertices){const [x,y]=screen(p);shape('circle',{cx:x,cy:y,r:4,fill:'#ffe676'})}}}
+function hectares(points){let sum=0;for(let i=0;i<points.length;i++){const [a,b]=points[i],[c,d]=points[(i+1)%points.length];let [lat1,lon1]=unproject(a,b),[lat2,lon2]=unproject(c,d);let dl=(lon2-lon1)*rad;dl=Math.atan2(Math.sin(dl),Math.cos(dl));sum+=dl*(2+Math.sin(lat1*rad)+Math.sin(lat2*rad))}return Math.abs(sum)*6371008.8**2/2/10000}
+function metrics(){let loss=0,gain=0;for(const f of features){const a=hectares(f.points);if(f.kind==='loss')loss+=a;else gain+=a}
+ $('loss').textContent=loss.toFixed(2);$('gain').textContent=gain.toFixed(2);$('net').textContent=(gain-loss).toFixed(2);$('count').textContent=features.length?features.length+' mapped areas.':'No areas mapped yet.'}
+function setCenter(lat,lon,z=zoom){center=project(lat,lon);zoom=clamp(z,2,12);$('lat').value=lat;$('lon').value=lon;drawMap()}
+function switchDate(which){active=which;$('showBefore').className=which==='before'?'active':'secondary';$('showAfter').className=which==='after'?'active':'secondary';$('dateLabel').textContent='Showing '+(which==='before'?'earlier':'later')+' imagery · '+dates[which];drawMap()}
+function applyDates(){const a=$('before').value,b=$('after').value;if(!a||!b||a>=b||b>$('after').max||a<$('before').min){$('status').textContent='Choose valid dates with the earlier date first.';return}
+ if((dates.before!==a||dates.after!==b)&&(features.length||drawing)){if(!confirm('Changing dates clears the current mapped areas. Export them first if needed. Continue?'))return;features=[];stopDraw();metrics()}
+ dates={before:a,after:b};switchDate(active)}
+const dateString=d=>d.toISOString().slice(0,10);
+const recent=new Date(Date.now()-3*86400000),old=new Date(recent);old.setUTCFullYear(old.getUTCFullYear()-5);
+$('before').value=dateString(old);$('after').value=dateString(recent);$('before').max=$('after').max=dateString(new Date());
+$('apply').onclick=applyDates;$('showBefore').onclick=()=>switchDate('before');$('showAfter').onclick=()=>switchDate('after');
+$('preset').onchange=()=>setCenter(...$('preset').value.split(',').map(Number));
+$('go').onclick=()=>{const a=$('lat').value,b=$('lon').value,lat=Number(a),lon=Number(b);if(!a||!b||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180){$('status').textContent='Enter latitude between −85 and 85 and longitude between −180 and 180.';return}setCenter(lat,lon)};
+function zoomAt(delta,x=map.clientWidth/2,y=map.clientHeight/2){const p=point(x,y),z=clamp(zoom+delta,2,12);zoom=z;center=[p[0]-(x-map.clientWidth/2)/world(),clamp(p[1]-(y-map.clientHeight/2)/world(),0,1)];center[0]=((center[0]%1)+1)%1;drawMap()}
+$('plus').onclick=()=>zoomAt(1);$('minus').onclick=()=>zoomAt(-1);
+map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoomAt(e.deltaY<0?1:-1,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+map.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=map.getBoundingClientRect();if(drawing){vertices.push(point(e.clientX-r.left,e.clientY-r.top));$('finish').disabled=vertices.length<3;drawOverlay();return}
+ drag={x:e.clientX,y:e.clientY,c:[...center]};map.setPointerCapture(e.pointerId)});
+map.addEventListener('pointermove',e=>{if(!drag)return;center=[drag.c[0]-(e.clientX-drag.x)/world(),clamp(drag.c[1]-(e.clientY-drag.y)/world(),0,1)];drawMap()});
+function endDrag(){if(drag){center[0]=((center[0]%1)+1)%1;drag=null;drawMap()}}
+map.addEventListener('pointerup',endDrag);map.addEventListener('pointercancel',endDrag);
+function stopDraw(){drawing=false;vertices=[];map.classList.remove('drawing');$('draw').textContent='Draw area';$('finish').disabled=true;drawOverlay()}
+$('draw').onclick=()=>{if(drawing){stopDraw();return}drawing=true;vertices=[];map.classList.add('drawing');$('draw').textContent='Cancel drawing';$('status').textContent='Click at least three corners on the map, then select Finish.'};
+$('finish').onclick=()=>{if(vertices.length<3)return;features.push({kind:$('kind').value,points:[...vertices],before:dates.before,after:dates.after});stopDraw();metrics()};
+$('undo').onclick=()=>{if(drawing&&vertices.length){vertices.pop();$('finish').disabled=vertices.length<3;drawOverlay()}else if(features.length){features.pop();drawOverlay();metrics()}};
+$('clear').onclick=()=>{features=[];stopDraw();metrics()};
+$('export').onclick=()=>{if(!features.length){$('status').textContent='Draw an area before exporting.';return}
+ const data={type:'FeatureCollection',features:features.map(f=>{const coords=f.points.map(p=>{const [lat,lon]=unproject(...p);return [((lon+180)%360+360)%360-180,lat]});coords.push(coords[0]);return {type:'Feature',properties:{type:f.kind,area_ha:hectares(f.points),earlier:f.before,later:f.after,method:'manual'},geometry:{type:'Polygon',coordinates:[coords]}}})};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/geo+json'})),a=document.createElement('a');a.href=url;a.download='coastal-areas.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+new ResizeObserver(drawMap).observe(map);applyDates();metrics();
+</script>
+</body></html>
